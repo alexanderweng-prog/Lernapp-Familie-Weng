@@ -9,10 +9,12 @@
   // ---------- Aktuelles Kind ----------
   let kind = null, fortschritt = null, kapitel = [];
   const klein = () => kind.modus === "klein"; // 1. Klasse: Vorlesen, große Knöpfe, einfache Spiele
-  const schluessel = (k) => `familie.kind.${k.id}`;
+  // Präfix familie_, weil sich auf dem eigenen Server mehrere Apps denselben Browser-Speicher teilen
+  const schluessel = (k) => `familie_kind_${k.id}`;
+  const alterStand = (k) => speicher.lesen(`familie.kind.${k.id}`, {}); // Schlüssel der ersten Version
   const sichern = () => speicher.schreiben(schluessel(kind), fortschritt);
   function lesen(k) {
-    return Object.assign({ figur: null, gelernt: {}, uebung: {}, spiele: {}, stufen: {}, repetition: {}, vorlesen: true }, speicher.lesen(schluessel(k), {}));
+    return Object.assign({ figur: null, gelernt: {}, uebung: {}, spiele: {}, stufen: {}, repetition: {}, vorlesen: true }, speicher.lesen(schluessel(k), null) || alterStand(k));
   }
 
   const LOB = ["Super gemacht!", "Genau richtig!", "Bravo, das sitzt!", "Stark! Weiter so!"];
