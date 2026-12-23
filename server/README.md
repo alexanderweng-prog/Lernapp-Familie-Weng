@@ -14,7 +14,7 @@ Im Hauptordner des Repos:
 docker compose -f server/compose.yaml up -d --build
 ```
 
-Prüfen: <http://127.0.0.1:8095/apps/familie/>. Ist der Port belegt, `FAMILIE_PORT=8096` voranstellen.
+Prüfen: <http://127.0.0.1:8095/apps/familie/>. Ist der Port belegt, in `server/.env` die Zeile `FAMILIE_PORT=8096` eintragen.
 
 ## 2. Tunnel
 
@@ -56,12 +56,20 @@ Mit dem Handy über Mobilfunk, nicht über das WLAN:
 2. Ein Kind wählen, eine Aufgabe lösen, neu laden: Tier und Sterne sind noch da.
 3. Die anderen Dienste auf der Domain kurz öffnen.
 
-## Neue Kapitel übernehmen
+## 5. Neue Kapitel automatisch übernehmen
+
+Einmal auf dem MacBook ausführen:
 
 ```bash
-git pull
-docker compose -f server/compose.yaml up -d --build
+server/aktualisieren.sh einrichten
 ```
+
+Danach sieht das MacBook alle 5 Minuten auf GitHub nach und startet den Container neu, wenn `main` sich geändert hat.
+
+- `git pull` muss ohne Passwortabfrage funktionieren (das Repo ist privat). Vorher einmal von Hand prüfen.
+- Das Repo darf nicht in Dokumente, Schreibtisch oder Downloads liegen, macOS sperrt diese Ordner für Hintergrunddienste.
+- In diesem Ordner nichts von Hand ändern, sonst schlägt `git pull` fehl. Ein anderer Port gehört in `server/.env`: `FAMILIE_PORT=8096`
+- Protokoll: `~/Library/Logs/lernapp-familie.log`. Von Hand: `server/aktualisieren.sh`. Ausschalten: `server/aktualisieren.sh entfernen`
 
 ## Gut zu wissen
 
