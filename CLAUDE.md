@@ -70,6 +70,8 @@ Antworten werden automatisch gemischt, die Reihenfolge spielt keine Rolle.
 - `gemeinsam.js` Speicher, Prüfung, Antwortvergleich, Vorlesen (auch vom Prüfskript in Node benutzt)
 - `app.js` Kinderauswahl, Übersicht, Lernkarten, Fragen, Spielablauf · `spiel.js` die Spiele selbst
 - `inhalt/kinder.js` Kinder, Modus, Farben
-- Lernstand: `localStorage`, Schlüssel `familie.kind.<id>`, pro Gerät. Bei Umbauten alte Stände weiter lesen können.
+- Lernstand: `localStorage`, Schlüssel `familie_kind_<id>`, pro Gerät und Adresse. Neue Schlüssel immer mit Präfix `familie_`. Bei Umbauten alte Stände weiter lesen können.
+- Pfade immer relativ (`inhalt/…`, nie `/inhalt/…`): Die App läuft auf Vercel im Hauptpfad und auf dem Home-Server unter `/apps/familie/`.
+- `server/` Container für den Home-Server, siehe `server/README.md`.
 - Figur: `fortschritt.figur` ist `{ emoji }` oder `{ bild }` (Pfad oder data:-URL, für später gemalte Tiere).
 - Nur Vornamen und Klasse der Kinder verwenden, keine weiteren persönlichen Angaben.

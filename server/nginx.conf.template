@@ -1,0 +1,19 @@
+server {
+  listen 8080;
+  server_tokens off;
+  absolute_redirect off; # Weiterleitung ohne Hostnamen, sonst landet man hinter dem Tunnel auf Port 8080
+  root /usr/share/nginx/html;
+
+  add_header X-Robots-Tag "noindex, nofollow" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Cache-Control "no-cache" always; # neue Kapitel sind sofort sichtbar
+
+  location = /healthz { access_log off; default_type text/plain; return 200 "ok\n"; }
+
+  # Der Schrägstrich am Ende ist nötig, damit die relativen Pfade der App stimmen
+  location = ${BASIS_PFAD} { return 301 ${BASIS_PFAD}/; }
+  location ${BASIS_PFAD}/ { alias /usr/share/nginx/html/; }
+
+  # Falls ein vorgeschalteter Proxy den Unterpfad schon entfernt
+  location / { try_files $uri $uri/ =404; }
+}

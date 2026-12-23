@@ -1,0 +1,18 @@
+name: lernapp-familie
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    container_name: lernapp-familie
+    restart: unless-stopped
+    environment:
+      BASIS_PFAD: ${BASIS_PFAD:-/apps/familie}
+    ports:
+      - "127.0.0.1:${FAMILIE_PORT:-8095}:8080" # nur lokal, nach außen geht es über den Tunnel
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /etc/nginx/conf.d:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
