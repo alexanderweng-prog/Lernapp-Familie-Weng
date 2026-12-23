@@ -270,7 +270,7 @@ img.figur { height: 1.2em; width: 1.2em; object-fit: contain; }
 /* Kleiner Modus (1. Klasse): alles größer */
 .klein .btn { font-size: 1.15rem; min-height: 56px; padding: 12px 20px; border-radius: 16px; }
 .klein .frage-text { font-size: 1.4rem; }
-.klein .zeige { font-size: 3rem; }
+.klein .zeige { font-size: min(3rem, 11.5vw); } /* fünf Emojis müssen auch auf dem Handy in eine Reihe passen */
 .klein .optionen { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .klein .opt { font-size: 1.9rem; font-weight: 700; text-align: center; min-height: 84px; border-radius: 18px; }
 .klein .eingabe-zeile { justify-content: center; font-size: 2rem; }
