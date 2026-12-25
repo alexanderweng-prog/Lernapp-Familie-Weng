@@ -267,6 +267,28 @@ img.figur { height: 1.2em; width: 1.2em; object-fit: contain; }
 .taste { font: inherit; font-size: 1.6rem; font-weight: 700; min-height: 60px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface-2); color: var(--text); }
 .taste[disabled] { opacity: .5; }
 
+/* Eigenes Tier malen */
+.tier img { width: 90%; height: 90%; object-fit: contain; }
+.mal-flaeche { display: block; width: min(100%, 440px); margin: 0 auto; aspect-ratio: 1; background: #fff; border: 3px solid var(--primary); border-radius: var(--radius); touch-action: none; cursor: crosshair; }
+.mal-farbe, .mal-dicke { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--line); background: var(--surface); padding: 0; font-size: 1.4rem; display: grid; place-items: center; }
+.mal-dicke span { display: block; border-radius: 50%; background: var(--text); }
+.mal-farbe[aria-pressed="true"], .mal-dicke[aria-pressed="true"] { outline: 4px solid var(--accent); outline-offset: 2px; }
+.mal-vorschau { display: block; width: 240px; height: 240px; margin: 0 auto; object-fit: contain; background: var(--surface-2); border-radius: var(--radius); }
+
+/* Fehlerkiste, Klassenarbeit, eigene Themen */
+.fehlerkiste { border: 2px solid var(--accent); }
+.arbeit-nr { font: inherit; width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); color: var(--text); }
+.arbeit-nr.fertig { background: var(--surface-2); border-color: var(--muted); }
+.arbeit-nr.aktiv { border-color: var(--primary); font-weight: 800; }
+.feld { display: grid; gap: 4px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.stack > * + .feld { margin-top: 16px; }
+.feld-name { font-weight: 700; padding: 0; }
+.feld-hilfe { font-size: .9rem; }
+.feld-text { font: inherit; width: 100%; padding: 10px; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+textarea.kurz { min-height: 52px; }
+.eigene .feedback ul { margin: 6px 0 0; padding-left: 20px; }
+[hidden] { display: none !important; }
+
 /* Kleiner Modus (1. Klasse): alles größer */
 .klein .btn { font-size: 1.15rem; min-height: 56px; padding: 12px 20px; border-radius: 16px; }
 .klein .frage-text { font-size: 1.4rem; }

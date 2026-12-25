@@ -14,7 +14,7 @@
   const alterStand = (k) => speicher.lesen(`familie.kind.${k.id}`, {}); // Schlüssel der ersten Version
   const sichern = () => speicher.schreiben(schluessel(kind), fortschritt);
   function lesen(k) {
-    return Object.assign({ figur: null, gelernt: {}, uebung: {}, spiele: {}, stufen: {}, repetition: {}, vorlesen: true }, speicher.lesen(schluessel(k), null) || alterStand(k));
+    return Object.assign({ figur: null, gelernt: {}, uebung: {}, spiele: {}, stufen: {}, repetition: {}, fehler: {}, arbeiten: [], gemalt: null, vorlesen: true }, speicher.lesen(schluessel(k), null) || alterStand(k));
   }
 
   const LOB = ["Super gemacht!", "Genau richtig!", "Bravo, das sitzt!", "Stark! Weiter so!"];
@@ -27,8 +27,8 @@
   }
 
   // ---------- Figur ----------
-  // Platzhalter: ein Tier-Emoji, vom Kind gewählt. Gespeichert als { emoji } – oder später { bild: "Pfad oder data:-URL" },
-  // z. B. für selbst gemalte Tiere. Beides funktioniert überall, auch in den Spielen.
+  // Ein Tier-Emoji { emoji } oder ein selbst gemaltes Tier { bild: "data:-URL" }. Beides funktioniert überall, auch in den Spielen.
+  // fortschritt.gemalt behält das letzte gemalte Tier, auch wenn das Kind zwischendurch ein Emoji wählt.
   const TIERE = ["🦊", "🐴", "🦖", "🦉", "🦔", "🐱", "🐶", "🐰", "🐼", "🐯", "🦁", "🐸", "🐵", "🐧", "🐢", "🐬", "🦄", "🐲", "🐝", "🐙"];
   const FRAGEZEICHEN = "🥚"; // noch kein Tier gewählt
   const figurVon = (f) => (f && (f.emoji || f.bild)) ? f : { emoji: FRAGEZEICHEN };
@@ -96,7 +96,8 @@
     zeige(h("div", { class: "stack" },
       h("h1", { class: "mittig" }, "Wer lernt heute?"),
       h("div", { class: "kinder" }, KINDER.map(k => h("button", { class: "kind", type: "button", style: `--farbe:${k.farbe}`, onclick: () => waehleKind(k) },
-        figurKnoten(lesen(k).figur), h("span", { class: "kind-name" }, k.name), h("span", {}, k.klasse))))));
+        figurKnoten(lesen(k).figur), h("span", { class: "kind-name" }, k.name), h("span", {}, k.klasse)))),
+      h("div", { class: "mittig" }, h("button", { class: "btn btn-ghost", type: "button", onclick: () => window.LernEigene.oeffnen({ zeige, zurueck: kinderwahl, geaendert: eigeneLaden, kinder: KINDER }) }, "✏️ Eigene Themen (für Erwachsene)"))));
   }
   function waehleKind(k) {
     kind = k; fortschritt = lesen(k);
@@ -109,12 +110,27 @@
   function tierwahl() {
     const text = `Hallo ${kind.name}! Welches Tier soll dich begleiten?`;
     const zurueck = !!fortschritt.figur;
+    const nehmen = (figur) => {
+      const alt = [fortschritt.figur, fortschritt.gemalt];
+      fortschritt.figur = figur; if (figur.bild) fortschritt.gemalt = figur.bild;
+      if (!sichern() && figur.bild) { [fortschritt.figur, fortschritt.gemalt] = alt; alert("Das Bild konnte nicht gespeichert werden. Der Speicher ist voll oder gesperrt."); return; }
+      kopfzeile(); startseite();
+    };
+    const unterseite = (titel, bereich) => zeige(h("div", { class: "stack" },
+      h("div", {}, h("button", { class: "btn btn-ghost", type: "button", onclick: tierwahl }, "← Zurück")), h("h1", { class: "mittig" }, titel), bereich));
+    const foto = h("input", { type: "file", accept: "image/*", hidden: true, onchange: (e) => {
+      if (e.target.files[0]) unterseite("Dein Tier", window.LernMalen.fotobereich(e.target.files[0], (bild) => nehmen({ bild })));
+    } });
     zeige(h("div", { class: "stack" },
       zurueck ? h("div", {}, h("button", { class: "btn btn-ghost", type: "button", onclick: startseite }, "← Zurück")) : null,
       sprechblase(text, { hopp: true }),
-      h("div", { class: "tiere" }, TIERE.map((t, i) => h("button", {
+      h("div", { class: "row mittig" },
+        h("button", { class: "btn", type: "button", onclick: () => unterseite("Male dein Tier", window.LernMalen.malbereich((bild) => nehmen({ bild }))) }, "🖍️ Selbst malen"),
+        h("button", { class: "btn", type: "button", onclick: () => foto.click() }, "📷 Bild fotografieren"), foto),
+      h("div", { class: "tiere" }, fortschritt.gemalt ? h("button", { class: "tier" + (fortschritt.figur && fortschritt.figur.bild ? " aktiv" : ""), type: "button", "aria-label": "Mein gemaltes Tier",
+        onclick: () => nehmen({ bild: fortschritt.gemalt }) }, h("img", { src: fortschritt.gemalt, alt: "" })) : null, TIERE.map((t, i) => h("button", {
         class: "tier" + (fortschritt.figur && fortschritt.figur.emoji === t ? " aktiv" : ""), type: "button", "aria-label": `Tier ${i + 1}: ${t}`,
-        onclick: () => { fortschritt.figur = { emoji: t }; sichern(); kopfzeile(); startseite(); } }, t)))));
+        onclick: () => nehmen({ emoji: t }) }, t)))));
     vonSelbst(text);
   }
 
@@ -124,9 +140,28 @@
   const gueltig = new Set();
   const istRep = (k) => k.bereich === "repetition";
   const aktiveKapitel = () => kapitel.filter(k => !istRep(k) || fortschritt.repetition[k.id]);
-  const fragenVon = (k) => k.uebungen.map(f => Object.assign({ sprache: k.sprache }, f));
+  // merker: Kennung einer Aufgabe für die Fehlerkiste. Ändert sich der Text, gilt sie als neue Aufgabe.
+  const fragenVon = (k) => k.uebungen.map(f => Object.assign({ sprache: k.sprache }, f, { kapitel: k, merker: `${k.id}|${kurz([f.typ, f.frage, f.zeige, f.vorlesen, f.optionen].join("|"))}` }));
+  const kurz = (s) => { let n = 5381; for (let i = 0; i < s.length; i++) n = (n * 33 ^ s.charCodeAt(i)) >>> 0; return n.toString(36); };
   const aktiveUebungen = () => aktiveKapitel().flatMap(fragenVon);
   let repOffen = false;
+
+  // ---------- Fehlerkiste ----------
+  // Falsch gelöste Aufgaben kommen nach 1, dann nach 3 und nach 7 Tagen wieder. Nach dreimal richtig sind sie raus.
+  // fortschritt.fehler: { merker: { stufe, ab } }, ab = Tagesnummer, ab der die Aufgabe dran ist
+  const ABSTAND = [1, 3, 7];
+  const heute = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  function merkeErgebnis(f, richtig) {
+    const e = fortschritt.fehler[f.merker];
+    if (!richtig) fortschritt.fehler[f.merker] = { stufe: 0, ab: heute() + ABSTAND[0] };
+    else if (e && e.ab <= heute()) {
+      if (e.stufe + 1 >= ABSTAND.length) delete fortschritt.fehler[f.merker];
+      else fortschritt.fehler[f.merker] = { stufe: e.stufe + 1, ab: heute() + ABSTAND[e.stufe + 1] };
+    } else return;
+    sichern();
+  }
+  const inKiste = () => kapitel.flatMap(fragenVon).filter(f => fortschritt.fehler[f.merker]);
+  const faellig = () => inKiste().filter(f => fortschritt.fehler[f.merker].ab <= heute());
 
   // 3 Sterne: alles richtig, 2 Sterne: ab 75 %, 1 Stern: ab 40 %
   const sterne = (anteil) => anteil >= 1 ? 3 : anteil >= .75 ? 2 : anteil >= .4 ? 1 : 0;
@@ -154,14 +189,21 @@
     const aktuell = kapitel.filter(k => !istRep(k)), rep = kapitel.filter(istRep);
     const anzahl = aktiveUebungen().length;
     const cfg = spielEinstellungen();
+    const kiste = inKiste().length, dran = faellig().length;
     const gruss = `Hallo ${kind.name}! Was möchtest du heute machen?`;
 
     zeige(h("div", { class: "stack" },
       sprechblase(gruss, { hopp: true }),
+      dran ? h("article", { class: "card fehlerkiste" },
+        h("h2", {}, "📦 Fehlerkiste"),
+        h("p", {}, dran === 1 ? "1 Aufgabe wartet auf dich." : `${dran} Aufgaben warten auf dich.`),
+        h("button", { class: "btn btn-primary", type: "button", onclick: () => ueben(null, true) }, "📦 Nochmal versuchen")) : null,
       kapitel.length ? faecher(aktuell) : h("p", { class: "card" }, "Hier gibt es noch keine Kapitel."),
       rep.length ? h("details", { class: "card repetition", open: repOffen, ontoggle: (e) => { repOffen = e.target.open; } },
         h("summary", {}, h("strong", {}, `🔁 Wiederholen (${rep.length})`)), faecher(rep)) : null,
       anzahl && aktiveKapitel().length > 1 ? h("button", { class: "btn", type: "button", onclick: () => ueben(null) }, "🔀 Gemischt üben") : null,
+      !klein() && spielPool().length ? h("button", { class: "btn", type: "button", onclick: arbeitWahl }, "📝 Klassenarbeit üben") : null,
+      !klein() && kiste && !dran ? h("p", { class: "muted" }, `📦 In der Fehlerkiste: ${kiste}. Heute ist nichts dran.`) : null,
       cfg.spiele.length ? h("article", { class: "card spiel-karte" },
         h("h2", {}, "🎮 Lernen & Spielen"),
         h("p", {}, `${antworten(cfg.fragenProRunde)} = 1 Spielrunde`),
@@ -318,6 +360,7 @@
     let fertig = false;
     const abschluss = () => {
       const r = w.auswerten(), e = beiErgebnis(r.richtig);
+      merkeErgebnis(f, r.richtig);
       const erklaerung = (r.hinweis || "") + (f.erklaerung || "");
       feedback.replaceChildren(h("div", { class: "feedback " + (r.richtig ? "ok" : "nok") },
         h("strong", {}, (r.richtig ? "Richtig! " : "Nicht ganz. ") + (e.zusatz || "")), erklaerung));
@@ -341,9 +384,9 @@
 
   // ---------- Üben ----------
   const UEBEN_MAX = { klein: 8, gross: 15 }; // Fragen pro Durchgang
-  function ueben(k) {
-    const fragen = mischen(k ? fragenVon(k) : aktiveUebungen()).slice(0, UEBEN_MAX[klein() ? "klein" : "gross"]);
-    const name = k ? k.titel : "Gemischt";
+  function ueben(k, ausKiste = false) {
+    const fragen = mischen(ausKiste ? faellig() : k ? fragenVon(k) : aktiveUebungen()).slice(0, UEBEN_MAX[klein() ? "klein" : "gross"]);
+    const name = ausKiste ? "Fehlerkiste" : k ? k.titel : "Gemischt";
     let i = 0, richtige = 0;
     function schritt() {
       stelleFrage(fragen[i], h("div", { class: "row between" },
@@ -361,7 +404,7 @@
         if (!alt || anteil > alt.best / alt.von) fortschritt.uebung[k.id] = { best: richtige, von: fragen.length };
         sichern();
       }
-      const text = n === 3 ? "Alles richtig! Das kannst du!" : n === 2 ? "Sehr gut! Fast alles richtig." : "Gut geübt! Probier es gleich nochmal.";
+      const text = ausKiste ? (faellig().length ? "Gut gemacht! Es warten noch mehr." : "Die Fehlerkiste ist für heute leer!") : n === 3 ? "Alles richtig! Das kannst du!" : n === 2 ? "Sehr gut! Fast alles richtig." : "Gut geübt! Probier es gleich nochmal.";
       zeige(h("div", { class: "stack" },
         sprechblase(text, { hopp: true }),
         h("article", { class: "card resultat" },
@@ -369,12 +412,100 @@
           h("div", { class: "note-gross", role: "img", "aria-label": `${n} von 3 Sternen` }, sternText(n)),
           h("p", {}, `${richtige} von ${fragen.length} richtig`)),
         h("div", { class: "row" },
-          h("button", { class: "btn btn-primary", type: "button", onclick: () => ueben(k) }, "✏️ Nochmal"),
+          ausKiste && !faellig().length ? null : h("button", { class: "btn btn-primary", type: "button", onclick: () => ueben(k, ausKiste) }, ausKiste ? "📦 Weitere Aufgaben" : "✏️ Nochmal"),
           k && k.karten.length ? h("button", { class: "btn", type: "button", onclick: () => lernen(k, 0) }, "📖 Lernkarten") : null,
           h("button", { class: "btn", type: "button", onclick: startseite }, "Zur Übersicht"))));
       vonSelbst(`${text} ${richtige} von ${fragen.length} richtig.`);
     }
     schritt();
+  }
+
+  // ---------- Klassenarbeit ----------
+  // Wie in der Schule: Rückmeldung erst nach dem Abgeben, Zurückblättern erlaubt, schwere Aufgaben zählen mehr Punkte.
+  // Ohne offene Fragen, weil sich die nicht automatisch bewerten lassen.
+  function arbeitWahl() {
+    const themen = kapitel.filter(k => k.uebungen.some(f => f.typ !== "offen"));
+    const gewaehlt = new Set(themen.filter(k => !istRep(k)).map(k => k.id));
+    const auswahl = (werte, start) => { const s = h("select", {}, werte.map(([w, t]) => h("option", { value: w }, t))); s.value = start; return s; };
+    const anzahl = auswahl([["10", "10 Aufgaben"], ["15", "15 Aufgaben"], ["20", "20 Aufgaben"]], "10");
+    const zeit = auswahl([["0", "ohne Zeitlimit"], ["15", "15 Minuten"], ["30", "30 Minuten"], ["45", "45 Minuten"]], "0");
+    const los = h("button", { class: "btn btn-primary", type: "button", onclick: () => arbeit(themen.filter(k => gewaehlt.has(k.id)), Number(anzahl.value), Number(zeit.value)) }, "Los geht’s 📝");
+    const letzte = fortschritt.arbeiten.slice(-5).reverse();
+    zeige(h("div", { class: "stack" },
+      h("div", {}, h("button", { class: "btn btn-ghost", type: "button", onclick: startseite }, "← Übersicht")),
+      sprechblase("Wie in der Schule: Ob etwas stimmt, erfährst du erst nach dem Abgeben."),
+      h("article", { class: "card stack" }, h("h2", {}, "Was kommt dran?"),
+        themen.map(k => h("label", { class: "rep-wahl" }, h("input", { type: "checkbox", checked: gewaehlt.has(k.id), onchange: (e) => {
+          e.target.checked ? gewaehlt.add(k.id) : gewaehlt.delete(k.id); los.disabled = !gewaehlt.size;
+        } }), ` ${k.fach}: ${k.titel}`)),
+        h("label", { class: "feld" }, h("span", { class: "feld-name" }, "Wie viele Aufgaben?"), anzahl),
+        h("label", { class: "feld" }, h("span", { class: "feld-name" }, "Wie viel Zeit?"), zeit),
+        h("div", {}, los)),
+      letzte.length ? h("article", { class: "card" }, h("h2", {}, "Letzte Klassenarbeiten"),
+        letzte.map(a => h("p", {}, `${new Date(a.am).toLocaleDateString("de-DE")}: ${a.punkte} von ${a.von} Punkten (${Math.round(100 * a.punkte / a.von)} %)`))) : null));
+  }
+  function arbeit(themen, anzahl, minuten) {
+    // reihum aus jedem Thema ziehen, dann von leicht nach schwer
+    const stapel = themen.map(k => mischen(fragenVon(k).filter(f => f.typ !== "offen"))), fragen = [];
+    while (fragen.length < anzahl && stapel.some(s => s.length)) for (const s of stapel) if (s.length && fragen.length < anzahl) fragen.push(s.pop());
+    fragen.sort((a, b) => schwereVon(a) - schwereVon(b));
+    const teile = fragen.map(frageWidget);
+    const uhr = h("strong", {}), ende = Date.now() + minuten * 60000;
+    let i = 0, abgegeben = false;
+    const punkteText = (n) => n === 1 ? "1 Punkt" : `${n} Punkte`;
+    const zeitZeigen = () => { const s = Math.max(0, Math.ceil((ende - Date.now()) / 1000)); uhr.textContent = `⏱️ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; return s; };
+    const abgeben = () => {
+      const offen = teile.filter(w => !w.auswerten().beantwortet).length;
+      if (!offen || confirm(`${offen === 1 ? "1 Aufgabe ist" : `${offen} Aufgaben sind`} noch offen. Trotzdem abgeben?`)) auswertung();
+    };
+    function seite(n) {
+      i = n;
+      const w = teile[i], letzte = i === fragen.length - 1;
+      w.beiAntwort = () => letzte ? abgeben() : seite(i + 1);
+      zeige(h("div", { class: "stack" },
+        h("div", { class: "row between" },
+          h("button", { class: "btn btn-ghost", type: "button", onclick: () => { if (confirm("Klassenarbeit abbrechen? Die Antworten gehen verloren.")) startseite(); } }, "← Abbrechen"),
+          minuten ? uhr : null, h("span", { class: "muted" }, `Aufgabe ${i + 1} von ${fragen.length}`)),
+        h("article", { class: "card" }, h("p", { class: "muted" }, punkteText(schwereVon(fragen[i]))), w.knoten),
+        h("div", { class: "row between" },
+          h("button", { class: "btn", type: "button", disabled: i === 0, onclick: () => seite(i - 1) }, "← Zurück"),
+          h("button", { class: "btn btn-primary", type: "button", onclick: w.beiAntwort }, letzte ? "Abgeben ✓" : "Weiter →")),
+        h("div", { class: "row mittig" }, fragen.map((_, j) => h("button", {
+          class: "arbeit-nr" + (j === i ? " aktiv" : teile[j].auswerten().beantwortet ? " fertig" : ""), type: "button", "aria-label": `Aufgabe ${j + 1}`, onclick: () => seite(j) }, String(j + 1))))));
+      if (w.fokus) w.fokus();
+    }
+    function auswertung(zeitUm = false) {
+      if (abgegeben) return;
+      abgegeben = true;
+      const erg = fragen.map((f, j) => {
+        const r = teile[j].auswerten(), punkte = schwereVon(f);
+        teile[j].sperren(); merkeErgebnis(f, r.richtig);
+        return { f, r, punkte, knoten: h("article", { class: "card" }, h("p", { class: "muted" }, `Aufgabe ${j + 1} · ${r.richtig ? punkte : 0} von ${punkte} ${punkte === 1 ? "Punkt" : "Punkten"}${r.beantwortet ? "" : " · nicht beantwortet"}`), teile[j].knoten,
+          h("div", { class: "feedback " + (r.richtig ? "ok" : "nok") }, h("strong", {}, r.richtig ? "Richtig! " : "Nicht ganz. "), (r.hinweis || "") + (f.erklaerung || ""))) };
+      });
+      const von = erg.reduce((s, x) => s + x.punkte, 0), punkte = erg.reduce((s, x) => s + (x.r.richtig ? x.punkte : 0), 0);
+      fortschritt.arbeiten = [...fortschritt.arbeiten, { am: Date.now(), punkte, von }].slice(-20); sichern();
+      const schwach = themen.filter(k => { const t = erg.filter(x => x.f.kapitel === k); return t.length && t.filter(x => x.r.richtig).length / t.length < .75; });
+      const falsch = erg.filter(x => !x.r.richtig), gut = erg.filter(x => x.r.richtig);
+      zeige(h("div", { class: "stack" },
+        sprechblase((zeitUm ? "Die Zeit ist um. " : "") + (falsch.length ? "Schau dir an, was noch nicht geklappt hat. Diese Aufgaben kommen in die Fehlerkiste." : "Alles richtig! Du bist bereit."), { hopp: true }),
+        h("article", { class: "card resultat" }, h("div", { class: "note-gross" }, `${Math.round(100 * punkte / von)} %`), h("p", {}, `${punkte} von ${von} Punkten`)),
+        schwach.length ? h("article", { class: "card" }, h("h2", {}, "Das übst du am besten nochmal"),
+          h("div", { class: "row" }, schwach.map(k => h("button", { class: "btn", type: "button", onclick: () => ueben(k) }, `${k.icon || "📘"} ${k.titel}`)))) : null,
+        falsch.map(x => x.knoten),
+        gut.length ? h("details", { class: "card repetition" }, h("summary", {}, h("strong", {}, `✅ Richtig gelöst (${gut.length})`)), h("div", { class: "stack" }, gut.map(x => x.knoten))) : null,
+        h("div", { class: "row" },
+          h("button", { class: "btn btn-primary", type: "button", onclick: startseite }, "Zur Übersicht"),
+          h("button", { class: "btn", type: "button", onclick: arbeitWahl }, "📝 Neue Klassenarbeit"))));
+    }
+    seite(0);
+    if (minuten) {
+      zeitZeigen();
+      const takt = setInterval(() => {
+        if (abgegeben || !uhr.isConnected) clearInterval(takt); // abgegeben oder Seite verlassen
+        else if (!zeitZeigen()) { clearInterval(takt); auswertung(true); }
+      }, 500);
+    }
   }
 
   // ---------- Lernspiele ----------
@@ -891,6 +1022,16 @@
   }
 
   // ---------- Start ----------
+  // Lädt die in der App angelegten Themen (neu) in die Kapitelliste
+  function eigeneLaden() {
+    for (let i = kapitelListe.length - 1; i >= 0; i--) if (kapitelListe[i].eigen) { gueltig.delete(kapitelListe[i]); kapitelListe.splice(i, 1); }
+    for (const k of window.LernEigene.alle()) {
+      const fehler = window.LernEigene.pruefe(k, KINDER);
+      if (fehler.length || kapitelListe.some(x => x && x.id === k.id)) { console.error("Eigenes Thema übersprungen:", k && k.id, fehler); continue; }
+      const neu = Object.assign({}, k, { eigen: true });
+      kapitelListe.push(neu); gueltig.add(neu);
+    }
+  }
   window.LernappStart = () => {
     const ids = KINDER.map(k => k.id), gesehen = new Set();
     for (const k of kapitelListe) {
@@ -899,8 +1040,9 @@
       if (fehler.length) { console.error("Kapitel übersprungen:", k && k.id, fehler); continue; }
       gesehen.add(k.id); gueltig.add(k);
     }
-    kinderwahl();
     const fehlend = window.KAPITEL_DATEIEN.length - gueltig.size;
+    eigeneLaden();
+    kinderwahl();
     if (fehlend > 0) app.append(h("p", { class: "muted mittig" }, `Hinweis für Erwachsene: ${fehlend} Kapitel konnte(n) nicht geladen werden.`));
   };
 })();
