@@ -69,9 +69,12 @@ Antworten werden automatisch gemischt, die Reihenfolge spielt keine Rolle.
 
 - `gemeinsam.js` Speicher, Prüfung, Antwortvergleich, Vorlesen (auch vom Prüfskript in Node benutzt)
 - `app.js` Kinderauswahl, Übersicht, Lernkarten, Fragen, Spielablauf · `spiel.js` die Spiele selbst
+- `malen.js` eigenes Tier malen oder fotografieren · `eigene.js` Formular „Eigene Themen“ (`familie_eigene_kapitel`, ids beginnen mit `eigen-`)
+- Neue JS-Dateien im Hauptordner in `index.html` **und** in `server/Dockerfile` (COPY) eintragen.
+- Fehlerkiste: `fortschritt.fehler`, erkannt am Aufgabentext. Wird eine Aufgabe umformuliert, fällt sie aus der Kiste.
 - `inhalt/kinder.js` Kinder, Modus, Farben
 - Lernstand: `localStorage`, Schlüssel `familie_kind_<id>`, pro Gerät und Adresse. Neue Schlüssel immer mit Präfix `familie_`. Bei Umbauten alte Stände weiter lesen können.
 - Pfade immer relativ (`inhalt/…`, nie `/inhalt/…`): Die App läuft auf Vercel im Hauptpfad und auf dem Home-Server unter `/apps/familie/`.
 - **Online heißt Home-Server:** `https://alexander-weng.com/apps/familie/`. Er holt sich `main` selbst (`server/aktualisieren.sh`), siehe `server/README.md`. Vercel läuft nur weiter, bis der Home-Server eingerichtet ist.
-- Figur: `fortschritt.figur` ist `{ emoji }` oder `{ bild }` (Pfad oder data:-URL, für später gemalte Tiere).
+- Figur: `fortschritt.figur` ist `{ emoji }` oder `{ bild }` (data:-URL, selbst gemalt oder fotografiert).
 - Nur Vornamen und Klasse der Kinder verwenden, keine weiteren persönlichen Angaben.
